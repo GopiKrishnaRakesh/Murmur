@@ -104,18 +104,10 @@ struct FillerFilter {
     }
 
     private func removeDiscourseFillers(_ tokens: [String]) -> [String] {
-        var out: [String] = []
-        for (i, token) in tokens.enumerated() {
-            let n = normalized(token)
-            if Self.discourseFillers.contains(n) {
-                // Drop only when it isn't the sole/first meaningful content.
-                let isEdge = i == 0 || i == tokens.count - 1
-                if isEdge || out.isEmpty { continue }
-                continue
-            }
-            out.append(token)
-        }
-        return out
+        // If the entire utterance is just a discourse filler ("Basically."),
+        // keep it rather than collapsing to nothing.
+        guard tokens.count > 1 else { return tokens }
+        return tokens.filter { !Self.discourseFillers.contains(normalized($0)) }
     }
 
     // MARK: - Phrase-level pass

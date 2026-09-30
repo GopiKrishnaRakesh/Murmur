@@ -1,28 +1,40 @@
 import SwiftUI
+import AppKit
 
-/// Murmur brand palette + reusable "liquid glass" styling.
+/// Murmur design system — a clean, solid, macOS-native palette with a single
+/// blue accent (light + dark). Centralized so every surface stays consistent.
 enum Theme {
-    static let primary = Color(hex: 0x4648D4)
-    static let secondary = Color(hex: 0x8127CF)
-    static let onSurface = Color(hex: 0x111C2D)
-    static let onSurfaceVariant = Color(hex: 0x464554)
-    static let outline = Color(hex: 0x767586)
-    static let outlineVariant = Color(hex: 0xC7C4D7)
-    static let surfaceVariant = Color(hex: 0xD8E3FB)
-    static let background = Color(hex: 0xF9F9FF)
-    static let error = Color(hex: 0xBA1A1A)
+    // Accent
+    static let accent = Color(hex: 0x4C8DFF)
+    static let accentDim = Color(hex: 0x3A7DF0)
+    static let destructive = Color(light: Color(hex: 0xE5484D), dark: Color(hex: 0xFF5C5C))
 
-    static let brandGradient = LinearGradient(
-        colors: [primary, secondary],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    // Solid surfaces (adaptive)
+    static let surface  = Color(light: Color(hex: 0xF2F2F5), dark: Color(hex: 0x1B1B1D))
+    static let sidebar  = Color(light: Color(hex: 0xEBEBEF), dark: Color(hex: 0x201F22))
+    static let card     = Color(light: Color(hex: 0xFFFFFF), dark: Color(hex: 0x2A2A2D))
+    static let card2    = Color(light: Color(hex: 0xF3F3F6), dark: Color(hex: 0x323236))
+    static let control  = Color(light: Color(hex: 0xE6E6EC), dark: Color(hex: 0x3A3A3E))
 
-    static let brandGradientH = LinearGradient(
-        colors: [primary, secondary],
-        startPoint: .leading,
-        endPoint: .trailing
-    )
+    // Text
+    static let textPrimary   = Color(light: Color(hex: 0x1A1A1C), dark: Color(hex: 0xF2F2F5))
+    static let textSecondary = Color(light: Color(hex: 0x6B6B72), dark: Color(hex: 0x9A9AA2))
+    static let textTertiary  = Color(light: Color(hex: 0x9A9AA0), dark: Color(hex: 0x6E6E76))
+    static let hair = Color(light: Color.black.opacity(0.08), dark: Color.white.opacity(0.09))
+
+    // Legacy aliases so existing views keep compiling — now blue/solid.
+    static var primary: Color { accent }
+    static var secondary: Color { accentDim }
+    static var onSurface: Color { textPrimary }
+    static var onSurfaceVariant: Color { textSecondary }
+    static var outline: Color { textTertiary }
+    static var outlineVariant: Color { textTertiary }
+    static var background: Color { surface }
+    static var surfaceVariant: Color { card2 }
+    static var error: Color { destructive }
+
+    static let brandGradient = LinearGradient(colors: [accent, accentDim], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let brandGradientH = LinearGradient(colors: [accent, accentDim], startPoint: .leading, endPoint: .trailing)
 }
 
 extension Color {
@@ -35,45 +47,58 @@ extension Color {
             opacity: alpha
         )
     }
+
+    /// Dynamic color that adapts to light/dark automatically.
+    init(light: Color, dark: Color) {
+        self = Color(nsColor: NSColor(name: nil, dynamicProvider: { appearance in
+            switch appearance.bestMatch(from: [.aqua, .darkAqua]) {
+            case .darkAqua: return NSColor(dark)
+            default: return NSColor(light)
+            }
+        }))
+    }
 }
 
-/// A translucent, rounded "glass" panel background.
-struct GlassPanel: ViewModifier {
-    var cornerRadius: CGFloat = 20
-    var material: Material = .ultraThinMaterial
-    var strokeOpacity: Double = 0.25
-
+/// A solid, rounded card surface (replaces the old glass panels).
+struct SurfaceCard: ViewModifier {
+    var cornerRadius: CGFloat = 12
+    var fill: Color = Theme.card
     func body(content: Content) -> some View {
         content
-            .background(material, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Color.white.opacity(strokeOpacity), lineWidth: 1)
-            )
+            .background(fill, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(Theme.hair, lineWidth: 1))
     }
 }
 
 extension View {
-    func glassPanel(cornerRadius: CGFloat = 20, material: Material = .ultraThinMaterial, strokeOpacity: Double = 0.25) -> some View {
-        modifier(GlassPanel(cornerRadius: cornerRadius, material: material, strokeOpacity: strokeOpacity))
+    func card(cornerRadius: CGFloat = 12, fill: Color = Theme.card) -> some View {
+        modifier(SurfaceCard(cornerRadius: cornerRadius, fill: fill))
+    }
+    /// Back-compat shim for older call sites — now a solid card, not glass.
+    func glassPanel(cornerRadius: CGFloat = 12, material: Material = .ultraThinMaterial, strokeOpacity: Double = 0.25) -> some View {
+        modifier(SurfaceCard(cornerRadius: cornerRadius, fill: Theme.card2))
+    }
+    /// Uppercase, letter-spaced section label (Vorssaint-style).
+    func sectionLabel() -> some View {
+        self.font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Theme.textSecondary)
+            .tracking(0.8)
+            .textCase(.uppercase)
     }
 }
 
-/// Animated listening waveform (native replacement for the WebGL bars).
+/// Animated listening waveform.
 struct Waveform: View {
     var active: Bool
     var color: Color = .white
     var barCount: Int = 5
-    @State private var phase: CGFloat = 0
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 0.06, paused: !active)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             HStack(spacing: 2.5) {
                 ForEach(0..<barCount, id: \.self) { i in
-                    Capsule()
-                        .fill(color)
-                        .frame(width: 3, height: barHeight(i: i, t: t))
+                    Capsule().fill(color).frame(width: 3, height: barHeight(i: i, t: t))
                 }
             }
         }
@@ -83,14 +108,12 @@ struct Waveform: View {
 
     private func barHeight(i: Int, t: TimeInterval) -> CGFloat {
         guard active else { return 4 }
-        let speed = 6.0
-        let offset = Double(i) * 0.7
-        let v = (sin(t * speed + offset) + 1) / 2   // 0…1
+        let v = (sin(t * 6.0 + Double(i) * 0.7) + 1) / 2
         return 4 + CGFloat(v) * 14
     }
 }
 
-/// A small pill toggle used in the popover.
+/// Vorssaint-style switch: blue when on, neutral control when off.
 struct GlassToggle: View {
     let title: String
     @Binding var isOn: Bool
@@ -102,21 +125,17 @@ struct GlassToggle: View {
             HStack {
                 Text(title)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 8)
                 ZStack {
-                    Capsule()
-                        .fill(isOn ? AnyShapeStyle(Theme.brandGradient) : AnyShapeStyle(Color.secondary.opacity(0.35)))
-                        .frame(width: 34, height: 20)
-                    Circle()
-                        .fill(.white)
-                        .frame(width: 16, height: 16)
+                    Capsule().fill(isOn ? Theme.accent : Theme.control).frame(width: 34, height: 20)
+                    Circle().fill(.white).frame(width: 16, height: 16)
                         .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
                         .offset(x: isOn ? 7 : -7)
                 }
             }
             .padding(12)
-            .glassPanel(cornerRadius: 12, material: .ultraThinMaterial, strokeOpacity: 0.15)
+            .card(cornerRadius: 10, fill: Theme.card2)
         }
         .buttonStyle(.plain)
     }

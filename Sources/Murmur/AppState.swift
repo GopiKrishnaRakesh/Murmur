@@ -29,8 +29,16 @@ final class AppState: NSObject, ObservableObject, DictationEngineDelegate {
     @Published var showHUD: Bool { didSet { Settings.shared.showHUD = showHUD } }
     @Published var launchAtLogin: Bool { didSet { applyLaunchAtLogin(launchAtLogin) } }
 
-    // Notes / meeting transcription
-    let transcriptStore = TranscriptStore()
+    // Notes / meeting transcription. Under `-uitesting`, point at a throwaway
+    // temp file so automated UI tests never touch the user's real notes.
+    let transcriptStore: TranscriptStore = {
+        if ProcessInfo.processInfo.arguments.contains("-uitesting") {
+            let tmp = FileManager.default.temporaryDirectory
+                .appendingPathComponent("murmur-uitest-\(UUID().uuidString).json")
+            return TranscriptStore(fileURL: tmp, seedIfEmpty: false)
+        }
+        return TranscriptStore()
+    }()
     lazy var meetingRecorder = MeetingRecorder(store: transcriptStore)
 
     // Hooks wired by the AppDelegate

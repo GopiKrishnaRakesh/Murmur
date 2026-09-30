@@ -52,16 +52,24 @@ final class TranscriptStore: ObservableObject {
 
     private let fileURL: URL
 
-    init() {
+    convenience init() {
         let dir = FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Murmur", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("transcripts.json")
+        self.init(fileURL: dir.appendingPathComponent("transcripts.json"), seedIfEmpty: true)
+    }
+
+    /// Designated initializer — takes an explicit storage location so tests can
+    /// point at an isolated temp file instead of the real Application Support
+    /// directory. `seedIfEmpty` controls whether a fresh store gets the welcome
+    /// note (tests pass false to keep fixtures predictable).
+    init(fileURL: URL, seedIfEmpty: Bool) {
+        self.fileURL = fileURL
         let existed = FileManager.default.fileExists(atPath: fileURL.path)
         load()
         purgeExpiredTrash()
-        if !existed && sessions.isEmpty { seedWelcome() }
+        if seedIfEmpty && !existed && sessions.isEmpty { seedWelcome() }
     }
 
     /// Number of days deleted items are kept before automatic removal.

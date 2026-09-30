@@ -25,11 +25,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menuPanel = MenuPanelController(statusItem: statusItem, rootView: MenuBarView(app: app))
         observeState()
 
+        if ProcessInfo.processInfo.arguments.contains("-uitesting") {
+            // Deterministic entry point for automated UI tests: skip the
+            // onboarding/permission branch and open exactly what was asked for.
+            switch ProcessInfo.processInfo.environment["UITEST_WINDOW"] ?? "transcripts" {
+            case "settings": showSettings()
+            case "onboarding": showOnboarding()
+            default: showTranscripts()
+            }
+            return
+        }
+
         if !Settings.shared.hasCompletedOnboarding || !app.micGranted || !app.accessibilityGranted {
             showOnboarding()
         } else {
             showTranscripts()
         }
+    }
+
+    /// Without this, quitting mid-meeting-recording (⌘Q, Apple menu, Dock, or
+    /// the in-app Quit button — all of which funnel through
+    /// `NSApplication.terminate(_:)`) kills the process before the recording's
+    /// async flush+save ever runs, silently discarding everything captured so
+    /// far. Intercept termination, let the recording finish saving, then quit.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard app.meetingRecorder.isRecording else { return .terminateNow }
+        Log.write("applicationShouldTerminate: recording in progress, flushing before quit")
+        app.meetingRecorder.stop {
+            DispatchQueue.main.async { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        return .terminateLater
     }
 
     // MARK: - Status item

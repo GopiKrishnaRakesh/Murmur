@@ -17,23 +17,25 @@ struct TranscriptsView: View {
     @State private var editTitle = ""
     @State private var editText = ""
     @State private var editSummary = ""
-    @State private var isSummarizing = false
+    /// The id of the note currently being summarized, if any — tracked per-note
+    /// (not a single shared bool) so switching notes mid-summarize can't let a
+    /// stale AI summary land on the wrong note, and so unrelated notes' buttons
+    /// don't appear disabled while one summary is in flight.
+    @State private var summarizingID: UUID?
     @State private var pendingDelete: TranscriptSession?
     @State private var confirmEmptyTrash = false
 
     private var selected: TranscriptSession? { store.sessions.first { $0.id == selectedID } }
 
-    // Lifted, theme-aware palette (brighter in dark mode).
-    @Environment(\.colorScheme) private var scheme
-    private var isDark: Bool { scheme == .dark }
-    private var windowBG: Color { isDark ? Color(hex: 0x26262C) : Color(hex: 0xF4F5FB) }
-    private var panelBG: Color { isDark ? Color(hex: 0x34353E) : Color.white.opacity(0.85) }
-    private var barBG: Color { isDark ? Color(hex: 0x2E2F38) : Color.white.opacity(0.72) }
-    private var chipBG: Color { isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.05) }
-    private var textPrimary: Color { isDark ? Color(hex: 0xF4F5F8) : Color(hex: 0x111C2D) }
-    private var textSecondary: Color { isDark ? Color(hex: 0xBFC0CB) : Color(hex: 0x464554) }
-    private var accent: Color { isDark ? Color(hex: 0xC0C1FF) : Theme.primary }
-    private var hair: Color { isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.08) }
+    // Shared design-system palette (solid surfaces, blue accent).
+    private var windowBG: Color { Theme.surface }
+    private var panelBG: Color { Theme.card }
+    private var barBG: Color { Theme.sidebar }
+    private var chipBG: Color { Theme.control }
+    private var textPrimary: Color { Theme.textPrimary }
+    private var textSecondary: Color { Theme.textSecondary }
+    private var accent: Color { Theme.accent }
+    private var hair: Color { Theme.hair }
 
     var body: some View {
         ZStack {
@@ -75,13 +77,7 @@ struct TranscriptsView: View {
     }
 
     private var ambientBackground: some View {
-        ZStack {
-            // Adaptive base so the window matches the system light/dark theme.
-            windowBG
-            RadialGradient(colors: [Theme.primary.opacity(0.10), .clear], center: .init(x: 0.15, y: 0.4), startRadius: 0, endRadius: 520)
-            RadialGradient(colors: [Theme.secondary.opacity(0.08), .clear], center: .init(x: 0.85, y: 0.2), startRadius: 0, endRadius: 520)
-        }
-        .ignoresSafeArea()
+        windowBG.ignoresSafeArea()
     }
 
     // MARK: - Sidebar
@@ -103,6 +99,7 @@ struct TranscriptsView: View {
                 .background(recorder.isRecording ? AnyShapeStyle(Color.red.opacity(0.9)) : AnyShapeStyle(Theme.brandGradient), in: RoundedRectangle(cornerRadius: 12))
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("new-transcription-button")
 
             VStack(spacing: 2) {
                 ForEach(LibraryTab.allCases) { t in navRow(t) }
@@ -113,7 +110,8 @@ struct TranscriptsView: View {
 
             Divider().opacity(0.4)
             sidebarFooterRow(icon: "gearshape", title: "Settings") { onOpenSettings() }
-            Text("Murmur 1.0").font(.system(size: 11)).foregroundStyle(textSecondary.opacity(0.7)).padding(.leading, 12).padding(.top, 2)
+                .accessibilityIdentifier("open-settings-button")
+            Text("Murmur \(appVersionString)").font(.system(size: 11)).foregroundStyle(textSecondary.opacity(0.7)).padding(.leading, 12).padding(.top, 2)
         }
         .padding(12)
         .frame(width: 250)
@@ -149,11 +147,12 @@ struct TranscriptsView: View {
             .foregroundStyle(tab == t ? accent : textSecondary)
             .padding(.horizontal, 10).padding(.vertical, 8)
             .background {
-                if tab == t { RoundedRectangle(cornerRadius: 10).fill(accent.opacity(isDark ? 0.20 : 0.12)) }
+                if tab == t { RoundedRectangle(cornerRadius: 10).fill(accent.opacity(0.16)) }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("nav-tab-\(t.id)")
     }
 
     private var listSection: some View {
@@ -166,7 +165,7 @@ struct TranscriptsView: View {
                 if tab == .trash && !items.isEmpty {
                     Button(action: { confirmEmptyTrash = true }) {
                         Text("Empty").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.error)
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).accessibilityIdentifier("empty-trash-button")
                 }
             }
             .padding(.horizontal, 10).padding(.top, 12)
@@ -210,6 +209,7 @@ struct TranscriptsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("note-row-\(s.id)")
     }
 
     private func sidebarFooterRow(icon: String, title: String, action: @escaping () -> Void) -> some View {
@@ -234,6 +234,7 @@ struct TranscriptsView: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(textSecondary)
                 TextField("Search notes…", text: $search).textFieldStyle(.plain).font(.system(size: 13))
+                    .accessibilityIdentifier("search-field")
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
             .frame(maxWidth: 280)
@@ -246,7 +247,7 @@ struct TranscriptsView: View {
                 topAction("doc.on.doc", "Copy") { copy(editText) }
                 topAction("square.and.arrow.up", "Export") { if let s = selected { export(s) } }
                 if SummaryService.isAvailable {
-                    topAction(isSummarizing ? "hourglass" : "sparkles", "Summarize") { if let s = selected { summarize(s) } }
+                    topAction(summarizingID == selected?.id ? "hourglass" : "sparkles", "Summarize") { if let s = selected { summarize(s) } }
                 }
                 Divider().frame(height: 18).opacity(0.4)
                 Button(action: { toggleEdit() }) {
@@ -259,6 +260,7 @@ struct TranscriptsView: View {
                     .background(Capsule().fill(accent.opacity(0.15)))
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("edit-toggle-button")
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
@@ -272,6 +274,7 @@ struct TranscriptsView: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
         }
         .buttonStyle(.plain).help(help)
+        .accessibilityIdentifier("top-action-\(help.lowercased())")
     }
 
     // MARK: - Content
@@ -330,12 +333,12 @@ struct TranscriptsView: View {
                 if s.duration > 0 { metaChip(text: timeString(s.duration)) }
                 metaChip(icon: s.source == .meeting ? "person.2" : "mic", text: s.source.label)
                 Spacer()
-                iconChip(s.isFavorite ? "star.fill" : "star", tint: s.isFavorite ? .yellow : textSecondary) { store.toggleFavorite(s.id) }
+                iconChip(s.isFavorite ? "star.fill" : "star", tint: s.isFavorite ? .yellow : textSecondary, id: "favorite-button") { store.toggleFavorite(s.id) }
                 if s.isTrashed {
-                    iconChip("arrow.uturn.backward", tint: textSecondary) { store.restore(s.id) }
-                    iconChip("trash", tint: .red) { pendingDelete = s }
+                    iconChip("arrow.uturn.backward", tint: textSecondary, id: "restore-button") { store.restore(s.id) }
+                    iconChip("trash", tint: .red, id: "delete-button") { pendingDelete = s }
                 } else {
-                    iconChip("trash", tint: .red) { pendingDelete = s }
+                    iconChip("trash", tint: .red, id: "delete-button") { pendingDelete = s }
                 }
             }
 
@@ -343,6 +346,7 @@ struct TranscriptsView: View {
             if editMode {
                 TextField("Title", text: $editTitle).textFieldStyle(.plain)
                     .font(.system(size: 34, weight: .bold)).foregroundStyle(textPrimary)
+                    .accessibilityIdentifier("note-title-field")
             } else {
                 Text(editTitle.isEmpty ? "Untitled" : editTitle)
                     .font(.system(size: 34, weight: .bold)).foregroundStyle(textPrimary)
@@ -358,15 +362,15 @@ struct TranscriptsView: View {
                 }
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 16).fill(accent.opacity(isDark ? 0.16 : 0.08)))
+                .background(RoundedRectangle(cornerRadius: 16).fill(accent.opacity(0.12)))
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(accent.opacity(0.25), lineWidth: 1))
             } else if SummaryService.isAvailable {
                 Button(action: { summarize(s) }) {
-                    Label(isSummarizing ? "Summarizing…" : "Generate AI summary", systemImage: "sparkles")
+                    Label(summarizingID == s.id ? "Summarizing…" : "Generate AI summary", systemImage: "sparkles")
                         .font(.system(size: 13, weight: .medium)).foregroundStyle(accent)
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .background(Capsule().fill(accent.opacity(0.14)))
-                }.buttonStyle(.plain).disabled(isSummarizing)
+                }.buttonStyle(.plain).disabled(summarizingID == s.id)
             }
 
             Rectangle().fill(hair).frame(height: 1)
@@ -376,6 +380,7 @@ struct TranscriptsView: View {
                 TextEditor(text: $editText)
                     .font(.system(size: 17)).foregroundStyle(textPrimary)
                     .scrollContentBackground(.hidden).frame(minHeight: 320)
+                    .accessibilityIdentifier("note-text-editor")
             } else {
                 Text(editText)
                     .font(.system(size: 17)).foregroundStyle(textPrimary)
@@ -394,6 +399,7 @@ struct TranscriptsView: View {
             Text("Select a note, or start a new transcription").font(.system(size: 15)).foregroundStyle(textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityIdentifier("empty-state-view")
     }
 
     private func metaChip(icon: String? = nil, text: String) -> some View {
@@ -406,12 +412,13 @@ struct TranscriptsView: View {
         .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
     }
 
-    private func iconChip(_ icon: String, tint: Color, action: @escaping () -> Void) -> some View {
+    private func iconChip(_ icon: String, tint: Color, id: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 14)).foregroundStyle(tint)
                 .frame(width: 30, height: 28)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
         }.buttonStyle(.plain)
+            .accessibilityIdentifier(id ?? icon)
     }
 
     // MARK: - Actions
@@ -433,11 +440,16 @@ struct TranscriptsView: View {
     }
 
     private func summarize(_ s: TranscriptSession) {
-        isSummarizing = true
+        summarizingID = s.id
+        let textAtRequestTime = editText
         Task {
-            let result = await SummaryService.summarize(editText)
+            let result = await SummaryService.summarize(textAtRequestTime)
             await MainActor.run {
-                isSummarizing = false
+                if summarizingID == s.id { summarizingID = nil }
+                // If the user navigated to a different note while the on-device
+                // model was working, don't let this summary land on it — only
+                // persist and display it if `s` is still what's selected.
+                guard selectedID == s.id else { return }
                 if let result { editSummary = result; saveEdits(s) }
             }
         }
@@ -477,4 +489,8 @@ struct TranscriptsView: View {
     private func timeString(_ t: TimeInterval) -> String { let s = Int(t); return String(format: "%d:%02d", s / 60, s % 60) }
     private func relativeDate(_ d: Date) -> String { let f = RelativeDateTimeFormatter(); f.unitsStyle = .short; return f.localizedString(for: d, relativeTo: Date()) }
     private func fullDate(_ d: Date) -> String { let f = DateFormatter(); f.dateStyle = .medium; f.timeStyle = .short; return f.string(from: d) }
+
+    private var appVersionString: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+    }
 }

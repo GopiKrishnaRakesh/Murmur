@@ -7,14 +7,29 @@ final class WhisperService {
     static let shared = WhisperService()
 
     private var loadedKit: WhisperKit?
+    private var loadedModelName: String?
     private var loadTask: Task<WhisperKit, Error>?
 
-    /// The shared, loaded WhisperKit instance (loads on first call).
+    /// The shared, loaded WhisperKit instance for whichever model is currently
+    /// selected in Settings. Loads on first call, and — this used to be a real
+    /// bug: the kit was cached forever after the first load, so switching
+    /// Tiny/Base/Small in Settings silently had no effect until the app was
+    /// relaunched, contradicting the Settings UI's own "reloads it on next
+    /// dictation" text — reloads whenever the selected model has changed.
     func kit() async throws -> WhisperKit {
-        if let loadedKit { return loadedKit }
-        if let loadTask { return try await loadTask.value }
+        let desired = Settings.shared.whisperModel.rawValue
+        if let loadedKit, loadedModelName == desired { return loadedKit }
+
+        if let loadTask {
+            let kit = try await loadTask.value
+            if loadedModelName == desired { return kit }
+            // The in-flight/just-finished load was for a model we've since
+            // moved on from (Settings changed again meanwhile) — fall through
+            // and kick off a fresh load for the currently desired model.
+        }
+
         let task = Task { () throws -> WhisperKit in
-            let modelName = Settings.shared.whisperModel.rawValue
+            let modelName = desired
             let config = WhisperKitConfig(
                 model: modelName, verbose: false, logLevel: .error,
                 prewarm: true, load: true, download: true
@@ -26,6 +41,7 @@ final class WhisperService {
             }
             let kit = try await WhisperKit(config)
             self.loadedKit = kit
+            self.loadedModelName = modelName
             Log.write("WhisperService: model loaded (\(modelName))")
             return kit
         }

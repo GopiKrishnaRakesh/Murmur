@@ -15,7 +15,7 @@ struct MenuBarView: View {
             footer
         }
         .frame(width: 320, height: 480)
-        // Background is provided by the panel's behind-window glass.
+        .background(Theme.surface)
     }
 
     // MARK: Header
@@ -44,14 +44,14 @@ struct MenuBarView: View {
                     ForEach(app.history) { line in
                         Text(line.text)
                             .font(.system(size: 15))
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Theme.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id(line.id)
                     }
                     if !app.partialText.isEmpty {
                         Text(app.partialText)
                             .font(.system(size: 15))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .id("partial")
                     }
@@ -80,10 +80,10 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Talk. We'll do the typing.")
                 .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Theme.textPrimary)
             Text("Press \(app.hotKeyLabel) anywhere, or hit the button below.")
                 .font(.system(size: 12))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.textSecondary)
         }
         .padding(.top, 8)
     }
@@ -125,12 +125,12 @@ struct MenuBarView: View {
                         .foregroundStyle(Theme.primary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Notes & Meetings")
-                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(.primary)
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.textPrimary)
                         Text("Record, transcribe & save")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
+                            .font(.system(size: 11)).foregroundStyle(Theme.textSecondary)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textSecondary)
                 }
                 .padding(12)
                 .glassPanel(cornerRadius: 12, material: .ultraThinMaterial, strokeOpacity: 0.15)
@@ -146,37 +146,25 @@ struct MenuBarView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            footerButton(icon: "gearshape", help: "Settings") { app.openSettings() }
-            footerButton(icon: "waveform.and.magnifyingglass", help: "Transcripts & Meetings") { app.openTranscripts() }
-
-            Spacer()
-
-            Text(app.hotKeyLabel)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
-
-            Spacer()
-
-            footerButton(icon: "power", help: "Quit Murmur") { app.quit() }
+            footerButton(icon: "gearshape", label: "Settings") { app.openSettings() }
+            footerButton(icon: "power", label: "Quit") { app.quit() }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Color.primary.opacity(0.04))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
     }
 
-    private func footerButton(icon: String, help: String, action: @escaping () -> Void) -> some View {
+    private func footerButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(.secondary)
-                .frame(width: 32, height: 32)
-                .background(Color.primary.opacity(0.06), in: Circle())
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 14, weight: .medium))
+                Text(label).font(.system(size: 13, weight: .medium))
+            }
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .card(cornerRadius: 10, fill: Theme.control)
         }
         .buttonStyle(.plain)
-        .help(help)
     }
 }
 

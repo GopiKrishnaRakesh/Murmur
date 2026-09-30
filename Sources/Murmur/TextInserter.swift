@@ -42,6 +42,13 @@ enum TextInserter {
 
     // MARK: - Paste strategy
 
+    /// Bumped on every paste so a stale delayed-restore (below) can detect it's
+    /// been superseded by a newer paste and skip clobbering that newer paste's
+    /// clipboard content. Without this, two pastes within the 0.35s restore
+    /// window race: the first paste's restore fires after the second paste's
+    /// content was set, silently reverting the clipboard to the wrong thing.
+    private static var pasteGeneration = 0
+
     private static func pasteViaClipboard(_ text: String) {
         let pasteboard = NSPasteboard.general
 
@@ -51,13 +58,18 @@ enum TextInserter {
             return (type, data)
         }
 
+        pasteGeneration += 1
+        let myGeneration = pasteGeneration
+
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
 
         postCommandV()
 
-        // Restore the previous clipboard shortly after the paste lands.
+        // Restore the previous clipboard shortly after the paste lands — but
+        // only if no newer paste has happened in the meantime.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            guard myGeneration == pasteGeneration else { return }
             pasteboard.clearContents()
             if let saved, !saved.isEmpty {
                 for (type, data) in saved {

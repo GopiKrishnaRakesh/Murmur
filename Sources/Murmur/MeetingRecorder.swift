@@ -73,24 +73,48 @@ final class MeetingRecorder: NSObject, ObservableObject {
         }
     }
 
-    func stop() {
-        guard isRecording else { return }
+    /// Stop, flush, and persist the in-progress recording. `completion` fires
+    /// after the save actually lands — `isRecording` flips to false immediately
+    /// (for UI purposes) but the save itself finishes asynchronously, so callers
+    /// that need to know when it's *safe to exit* (e.g. app termination) must
+    /// use the completion rather than observing `isRecording`.
+    func stop(completion: (() -> Void)? = nil) {
+        guard isRecording else { completion?(); return }
         isRecording = false
         status = "Finishing…"
         stopTimers()
         Task { [weak self] in
-            guard let self else { return }
+            guard let self else { completion?(); return }
             await self.capture?.stop()
             self.capture = nil
             await self.flush(final: true)
-            await MainActor.run { self.finishSession() }
+            await MainActor.run {
+                self.finishSession()
+                completion?()
+            }
         }
     }
 
     // MARK: - Audio accumulation (called on capture threads)
 
-    private func appendSystem(_ f: [Float]) { lock.lock(); sys.append(contentsOf: f); lock.unlock() }
-    private func appendMic(_ f: [Float]) { lock.lock(); mic.append(contentsOf: f); lock.unlock() }
+    /// Hard cap on how far one stream's buffer may run ahead of the other before we
+    /// drop its oldest excess. Defends against any residual clock drift between the
+    /// two independent capture paths so a backlog can never again grow unbounded
+    /// (which previously desynced mic/system audio and garbled transcription).
+    private var maxDriftSamples: Int { sampleRate * 3 }
+
+    private func appendSystem(_ f: [Float]) {
+        lock.lock()
+        sys.append(contentsOf: f)
+        if sys.count - mic.count > maxDriftSamples { sys.removeFirst(sys.count - mic.count - maxDriftSamples) }
+        lock.unlock()
+    }
+    private func appendMic(_ f: [Float]) {
+        lock.lock()
+        mic.append(contentsOf: f)
+        if mic.count - sys.count > maxDriftSamples { mic.removeFirst(mic.count - sys.count - maxDriftSamples) }
+        lock.unlock()
+    }
 
     /// Take a mixed chunk from the buffers (mic + system, aligned by count).
     private func takeChunk() -> [Float] {

@@ -18,9 +18,14 @@ enum Log {
     }()
 
     static func write(_ message: String) {
-        let line = "[\(formatter.string(from: Date()))] \(message)\n"
+        // write() is called from many different queues (audio capture, async
+        // Tasks, main-thread UI code). DateFormatter isn't documented as
+        // thread-safe for concurrent access, so do the formatting inside the
+        // serial log queue too, not just the file I/O.
+        let now = Date()
         NSLog("Murmur: \(message)")
         queue.async {
+            let line = "[\(formatter.string(from: now))] \(message)\n"
             if let data = line.data(using: .utf8) {
                 if let handle = try? FileHandle(forWritingTo: fileURL) {
                     handle.seekToEndOfFile()

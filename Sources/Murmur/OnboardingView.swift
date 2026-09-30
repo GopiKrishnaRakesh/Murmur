@@ -44,9 +44,9 @@ struct OnboardingView: View {
     private var logo: some View {
         VStack(spacing: 14) {
             ZStack {
-                Circle().fill(.ultraThinMaterial).frame(width: 96, height: 96)
-                    .overlay(Circle().stroke(Color.white.opacity(0.4), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.1), radius: 10, y: 5)
+                Circle().fill(Theme.card).frame(width: 96, height: 96)
+                    .overlay(Circle().stroke(Theme.hair, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.15), radius: 10, y: 5)
                 Image(systemName: "waveform")
                     .font(.system(size: 42, weight: .semibold))
                     .foregroundStyle(Theme.brandGradient)
@@ -97,12 +97,7 @@ struct OnboardingView: View {
     }
 
     private var meshBackground: some View {
-        ZStack {
-            Theme.background
-            RadialGradient(colors: [Theme.primary.opacity(0.12), .clear], center: .topLeading, startRadius: 0, endRadius: 400)
-            RadialGradient(colors: [Theme.secondary.opacity(0.12), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 400)
-        }
-        .ignoresSafeArea()
+        Theme.surface.ignoresSafeArea()
     }
 }
 

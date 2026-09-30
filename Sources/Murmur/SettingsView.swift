@@ -10,17 +10,17 @@ struct SettingsView: View {
     private let developerName = "Rakesh Kode"
     private let developerEmail = "contact@rakeshkode.co.uk"
 
-    // Lifted, theme-aware palette (brighter in dark mode).
+    // Shared design-system palette (solid surfaces, blue accent).
     @Environment(\.colorScheme) private var scheme
     private var isDark: Bool { scheme == .dark }
-    private var windowBG: Color { isDark ? Color(hex: 0x26262C) : Color(hex: 0xF4F5FB) }
-    private var panelBG: Color { isDark ? Color(hex: 0x34353E) : Color.white.opacity(0.9) }
-    private var barBG: Color { isDark ? Color(hex: 0x2E2F38) : Color.white.opacity(0.6) }
-    private var chip: Color { isDark ? Color.white.opacity(0.10) : Color.black.opacity(0.05) }
-    private var textPrimary: Color { isDark ? Color(hex: 0xF4F5F8) : Color(hex: 0x111C2D) }
-    private var textSecondary: Color { isDark ? Color(hex: 0xBFC0CB) : Color(hex: 0x464554) }
-    private var accent: Color { isDark ? Color(hex: 0xC0C1FF) : Theme.primary }
-    private var hair: Color { isDark ? Color.white.opacity(0.12) : Color.black.opacity(0.08) }
+    private var windowBG: Color { Theme.surface }
+    private var panelBG: Color { Theme.card }
+    private var barBG: Color { Theme.sidebar }
+    private var chip: Color { Theme.control }
+    private var textPrimary: Color { Theme.textPrimary }
+    private var textSecondary: Color { Theme.textSecondary }
+    private var accent: Color { Theme.accent }
+    private var hair: Color { Theme.hair }
 
     enum Section: String, CaseIterable, Identifiable {
         case general = "General"
@@ -85,12 +85,14 @@ struct SettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("settings-tab-\(s.id)")
             }
             Spacer()
-            Text("Version 1.0")
+            Text("Version \(appVersionString)")
                 .font(.system(size: 11))
                 .foregroundStyle(textSecondary.opacity(0.7))
                 .padding(.leading, 6)
+                .accessibilityIdentifier("settings-version-label")
         }
         .padding(16)
         .frame(width: 200)
@@ -207,6 +209,7 @@ struct SettingsView: View {
                                 }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("hotkey-preset-\(preset.label)")
                     }
                 }
             }
@@ -215,6 +218,11 @@ struct SettingsView: View {
 
     private func isCurrent(_ p: HotKeyPreset) -> Bool {
         Settings.shared.hotKeyCode == p.code && Settings.shared.hotKeyModifiers == p.modifiers
+    }
+
+    /// Always reflects the real bundle version, so this never goes stale again.
+    private var appVersionString: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
     }
 
     // MARK: Privacy
@@ -295,6 +303,7 @@ struct SettingsView: View {
                     .background(Capsule().fill(accent.opacity(0.15)))
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("settings-copy-email-button")
             }
         }
     }
@@ -331,6 +340,7 @@ struct SettingsView: View {
             }
             Spacer()
             Toggle("", isOn: isOn).labelsHidden().toggleStyle(.switch).tint(Theme.primary)
+                .accessibilityIdentifier("toggle-\(title)")
         }
     }
 

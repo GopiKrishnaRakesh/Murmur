@@ -33,9 +33,20 @@ enum InsertMode: Int, CaseIterable {
 
 /// Persistent user preferences, backed by UserDefaults.
 final class Settings {
-    static let shared = Settings()
+    /// Under `-uitesting`, isolate preferences to a dedicated, freshly-cleared
+    /// UserDefaults suite so automated UI tests never read or persist into the
+    /// real app's settings.
+    static let shared: Settings = {
+        if ProcessInfo.processInfo.arguments.contains("-uitesting") {
+            let suiteName = "com.murmur.uitesting"
+            let d = UserDefaults(suiteName: suiteName) ?? .standard
+            d.removePersistentDomain(forName: suiteName)
+            return Settings(defaults: d)
+        }
+        return Settings()
+    }()
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     private enum Key {
         static let cleanup = "cleanupLevel"
@@ -52,7 +63,10 @@ final class Settings {
         static let ramblingReduction = "ramblingReduction"
     }
 
-    init() {
+    /// `defaults` is injectable so tests can use an isolated UserDefaults suite
+    /// instead of polluting (or being polluted by) the real app's preferences.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         defaults.register(defaults: [
             Key.cleanup: CleanupLevel.standard.rawValue,
             Key.insertMode: InsertMode.paste.rawValue,
