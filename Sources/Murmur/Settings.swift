@@ -61,6 +61,13 @@ final class Settings {
         static let whisperModel = "whisperModel"
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let ramblingReduction = "ramblingReduction"
+        // 1.1.0
+        static let customVocabulary = "customVocabulary"
+        static let replacements = "textReplacements"
+        static let appStylesEnabled = "appStylesEnabled"
+        static let appStyleRules = "appStyleRules"
+        static let historyEnabled = "historyEnabled"
+        static let historyRetentionDays = "historyRetentionDays"
     }
 
     /// `defaults` is injectable so tests can use an isolated UserDefaults suite
@@ -79,8 +86,57 @@ final class Settings {
             Key.backend: Backend.whisper.rawValue,
             Key.whisperModel: WhisperModel.base.rawValue,
             Key.hasCompletedOnboarding: false,
-            Key.ramblingReduction: 50
+            Key.ramblingReduction: 50,
+            Key.appStylesEnabled: true,
+            Key.historyEnabled: true,
+            Key.historyRetentionDays: 30
         ])
+    }
+
+    // MARK: - 1.1.0: vocabulary, replacements, per-app style, history
+
+    /// Names and jargon to bias recognition toward (Whisper prompt / Apple
+    /// Speech contextual strings) and to force the casing of.
+    var customVocabulary: [String] {
+        get { defaults.stringArray(forKey: Key.customVocabulary) ?? [] }
+        set { defaults.set(newValue, forKey: Key.customVocabulary) }
+    }
+
+    var replacements: [TextReplacement] {
+        get { decode([TextReplacement].self, Key.replacements) ?? [] }
+        set { encode(newValue, Key.replacements) }
+    }
+
+    var appStylesEnabled: Bool {
+        get { defaults.bool(forKey: Key.appStylesEnabled) }
+        set { defaults.set(newValue, forKey: Key.appStylesEnabled) }
+    }
+
+    /// Per-app writing-style rules. Falls back to the built-in defaults until
+    /// the user edits the list.
+    var appStyleRules: [AppStyleRule] {
+        get { decode([AppStyleRule].self, Key.appStyleRules) ?? AppStyleRule.defaults }
+        set { encode(newValue, Key.appStyleRules) }
+    }
+
+    var historyEnabled: Bool {
+        get { defaults.bool(forKey: Key.historyEnabled) }
+        set { defaults.set(newValue, forKey: Key.historyEnabled) }
+    }
+
+    /// Dictation history entries older than this are deleted. 0 = keep forever.
+    var historyRetentionDays: Int {
+        get { max(0, defaults.integer(forKey: Key.historyRetentionDays)) }
+        set { defaults.set(max(0, newValue), forKey: Key.historyRetentionDays) }
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, _ key: String) -> T? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    private func encode<T: Encodable>(_ value: T, _ key: String) {
+        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
     }
 
     var hasCompletedOnboarding: Bool {

@@ -25,6 +25,9 @@ struct SettingsView: View {
     enum Section: String, CaseIterable, Identifiable {
         case general = "General"
         case aiEngine = "AI Engine"
+        case vocabulary = "Vocabulary"
+        case appStyles = "App Styles"
+        case history = "History"
         case hotkeys = "Hotkeys"
         case privacy = "Privacy"
         var id: String { rawValue }
@@ -32,6 +35,9 @@ struct SettingsView: View {
             switch self {
             case .general: return "gearshape"
             case .aiEngine: return "brain"
+            case .vocabulary: return "character.book.closed"
+            case .appStyles: return "textformat"
+            case .history: return "clock.arrow.circlepath"
             case .hotkeys: return "keyboard"
             case .privacy: return "lock.shield"
             }
@@ -47,6 +53,9 @@ struct SettingsView: View {
                     switch section {
                     case .general: generalSection
                     case .aiEngine: aiEngineSection
+                    case .vocabulary: VocabularySettingsSection(app: app)
+                    case .appStyles: AppStyleSettingsSection(app: app)
+                    case .history: HistorySettingsSection(app: app, store: app.dictationHistory)
                     case .hotkeys: hotkeysSection
                     case .privacy: privacySection
                     }

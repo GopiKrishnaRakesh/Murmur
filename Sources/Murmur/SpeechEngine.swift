@@ -70,6 +70,8 @@ final class SpeechEngine: NSObject, DictationEngine, SFSpeechRecognizerDelegate 
         if #available(macOS 13, *) {
             request.addsPunctuation = Settings.shared.autoPunctuate
         }
+        // Bias recognition toward the user's names and jargon.
+        request.contextualStrings = TextPostProcessor.normalizedVocabulary(Settings.shared.customVocabulary)
         self.request = request
         lastBestTranscript = ""
 
@@ -145,6 +147,8 @@ final class SpeechEngine: NSObject, DictationEngine, SFSpeechRecognizerDelegate 
         if #available(macOS 13, *) {
             request.addsPunctuation = Settings.shared.autoPunctuate
         }
+        // Bias recognition toward the user's names and jargon.
+        request.contextualStrings = TextPostProcessor.normalizedVocabulary(Settings.shared.customVocabulary)
         self.request = request
 
         guard let recognizer else { return }

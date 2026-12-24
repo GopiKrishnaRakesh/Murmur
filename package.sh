@@ -59,6 +59,14 @@ echo "▸ Staging ${APP}…"
 rm -rf "${DIST}"; mkdir -p "${DIST}"
 cp -R "${BUILT}" "${APP}"
 
+# Debug symbols carry absolute source paths, and with them this Mac's user name.
+echo "▸ Stripping debug symbols…"
+strip -S -x "${APP}/Contents/MacOS/Murmur"
+if grep -rqa "${HOME}" "${APP}"; then
+    echo "✗ Build contains paths from this Mac (${HOME})."
+    exit 1
+fi
+
 # Re-sign the whole app (incl. nested frameworks) with Developer ID + Hardened
 # Runtime + entitlements + secure timestamp, as required for notarization.
 echo "▸ Re-signing (deep, hardened runtime, Developer ID)…"
@@ -80,9 +88,17 @@ rm -rf "${STAGE}" "${TMP_DMG}"
 codesign --force --timestamp --sign "${DEVID_ID}" "${DMG}"
 
 # --- Notarize ---
-if xcrun notarytool history --keychain-profile "${NOTARY_PROFILE}" >/dev/null 2>&1; then
+# Falls back to the App Store Connect key that ../scripts/archive_for_app_store.sh uses:
+# set ASC_KEY_ID, ASC_ISSUER_ID and (optionally) ASC_KEY_PATH.
+NOTARY_AUTH=(--keychain-profile "${NOTARY_PROFILE}")
+ASC_KEY_PATH="${ASC_KEY_PATH:-${HOME}/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID:-}.p8}"
+if ! xcrun notarytool history "${NOTARY_AUTH[@]}" >/dev/null 2>&1 \
+    && [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" && -f "${ASC_KEY_PATH}" ]]; then
+    NOTARY_AUTH=(--key "${ASC_KEY_PATH}" --key-id "${ASC_KEY_ID}" --issuer "${ASC_ISSUER_ID}")
+fi
+if xcrun notarytool history "${NOTARY_AUTH[@]}" >/dev/null 2>&1; then
     echo "▸ Submitting to Apple notary service (this can take a few minutes)…"
-    xcrun notarytool submit "${DMG}" --keychain-profile "${NOTARY_PROFILE}" --wait
+    xcrun notarytool submit "${DMG}" "${NOTARY_AUTH[@]}" --wait
     echo "▸ Stapling ticket…"
     xcrun stapler staple "${DMG}"
     xcrun stapler staple "${APP}"

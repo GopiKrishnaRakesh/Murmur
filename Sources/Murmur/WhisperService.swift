@@ -62,6 +62,7 @@ final class WhisperService {
             options.skipSpecialTokens = true
             options.withoutTimestamps = true
             options.temperatureFallbackCount = 5
+            options.promptTokens = promptTokens(for: kit)
             let results = try await kit.transcribe(audioArray: samples, decodeOptions: options)
             let raw = results.map { $0.text }.joined(separator: " ")
             let cleaned = FillerFilter(
@@ -74,6 +75,23 @@ final class WhisperService {
             Log.write("WhisperService: transcribe error \(error)")
             return nil
         }
+    }
+
+    // Custom vocabulary → Whisper conditioning prompt. Tokenized once per
+    // distinct vocabulary/model and cached (the live loop calls this often).
+    private var cachedPrompt: (key: String, tokens: [Int]?)?
+
+    private func promptTokens(for kit: WhisperKit) -> [Int]? {
+        guard let prompt = TextPostProcessor.whisperPrompt(for: Settings.shared.customVocabulary) else { return nil }
+        let key = (loadedModelName ?? "") + "|" + prompt
+        if let cachedPrompt, cachedPrompt.key == key { return cachedPrompt.tokens }
+        var tokens: [Int]? = nil
+        if let tokenizer = kit.tokenizer {
+            let ids = tokenizer.encode(text: prompt).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
+            tokens = ids.isEmpty ? nil : Array(ids.prefix(180))
+        }
+        cachedPrompt = (key, tokens)
+        return tokens
     }
 
     /// Lightly clean transcription artifacts (special tokens, bracketed non-speech).

@@ -29,6 +29,24 @@ final class AppState: NSObject, ObservableObject, DictationEngineDelegate {
     @Published var showHUD: Bool { didSet { Settings.shared.showHUD = showHUD } }
     @Published var launchAtLogin: Bool { didSet { applyLaunchAtLogin(launchAtLogin) } }
 
+    // 1.1.0 — vocabulary, replacements, per-app style, history
+    @Published var customVocabulary: [String] { didSet { Settings.shared.customVocabulary = customVocabulary } }
+    @Published var replacements: [TextReplacement] { didSet { Settings.shared.replacements = replacements } }
+    @Published var appStylesEnabled: Bool { didSet { Settings.shared.appStylesEnabled = appStylesEnabled } }
+    @Published var appStyleRules: [AppStyleRule] { didSet { Settings.shared.appStyleRules = appStyleRules } }
+    @Published var historyEnabled: Bool { didSet { Settings.shared.historyEnabled = historyEnabled } }
+    @Published var historyRetentionDays: Int {
+        didSet {
+            Settings.shared.historyRetentionDays = historyRetentionDays
+            dictationHistory.purge(olderThanDays: historyRetentionDays)
+        }
+    }
+
+    /// The app dictation is typed into: the last app other than Murmur that
+    /// was frontmost. Murmur is a menu-bar app, so this is the user's target
+    /// even when dictation is started from Murmur's own popover.
+    @Published private(set) var targetApp: TargetApp?
+
     // Notes / meeting transcription. Under `-uitesting`, point at a throwaway
     // temp file so automated UI tests never touch the user's real notes.
     let transcriptStore: TranscriptStore = {
@@ -40,6 +58,16 @@ final class AppState: NSObject, ObservableObject, DictationEngineDelegate {
         return TranscriptStore()
     }()
     lazy var meetingRecorder = MeetingRecorder(store: transcriptStore)
+
+    /// Searchable local dictation history (temp file under `-uitesting`).
+    let dictationHistory: DictationHistoryStore = {
+        if ProcessInfo.processInfo.arguments.contains("-uitesting") {
+            let tmp = FileManager.default.temporaryDirectory
+                .appendingPathComponent("murmur-uitest-history-\(UUID().uuidString).json")
+            return DictationHistoryStore(fileURL: tmp)
+        }
+        return DictationHistoryStore()
+    }()
 
     // Hooks wired by the AppDelegate
     var openSettings: () -> Void = {}
@@ -64,7 +92,15 @@ final class AppState: NSObject, ObservableObject, DictationEngineDelegate {
         ramblingReduction = Double(Settings.shared.ramblingReduction)
         showHUD = Settings.shared.showHUD
         launchAtLogin = (SMAppService.mainApp.status == .enabled)
+        customVocabulary = Settings.shared.customVocabulary
+        replacements = Settings.shared.replacements
+        appStylesEnabled = Settings.shared.appStylesEnabled
+        appStyleRules = Settings.shared.appStyleRules
+        historyEnabled = Settings.shared.historyEnabled
+        historyRetentionDays = Settings.shared.historyRetentionDays
         super.init()
+        dictationHistory.purge(olderThanDays: historyRetentionDays)
+        trackFrontmostApp()
         buildEngine()
         hotKeys.onHotKey = { [weak self] in
             Log.write("hotkey fired")
@@ -159,6 +195,69 @@ final class AppState: NSObject, ObservableObject, DictationEngineDelegate {
         if ax != accessibilityGranted { accessibilityGranted = ax }
     }
 
+    // MARK: - Target app + post-processing
+
+    struct TargetApp: Equatable {
+        let name: String
+        let bundleID: String
+    }
+
+    private func trackFrontmostApp() {
+        updateTargetApp(NSWorkspace.shared.frontmostApplication)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            self?.updateTargetApp(app)
+        }
+    }
+
+    private func updateTargetApp(_ app: NSRunningApplication?) {
+        guard let app, let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return }
+        targetApp = TargetApp(name: app.localizedName ?? id, bundleID: id)
+    }
+
+    /// Style for the current target app (or .standard when disabled).
+    var currentStyle: WritingStyle {
+        appStylesEnabled ? AppStyleRule.style(for: targetApp?.bundleID, in: appStyleRules) : .standard
+    }
+
+    /// Snapshotted when a dictation starts so a mid-dictation app switch or
+    /// settings edit can't change the formatting of text already typed.
+    private var sessionProcessor = TextPostProcessor()
+    private var sessionTarget: TargetApp?
+
+    private func beginSession() {
+        sessionTarget = targetApp
+        sessionProcessor = TextPostProcessor(
+            replacements: replacements,
+            vocabulary: customVocabulary,
+            style: currentStyle
+        )
+    }
+
+    private func recordHistory(_ text: String) {
+        guard historyEnabled else { return }
+        dictationHistory.add(text, appName: sessionTarget?.name, bundleID: sessionTarget?.bundleID)
+        dictationHistory.purge(olderThanDays: historyRetentionDays)
+    }
+
+    /// Put a past dictation back on the clipboard.
+    func copyToClipboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    /// Add the frontmost app (or the last target) as a style rule.
+    func addStyleRuleForTargetApp(style: WritingStyle) {
+        guard let t = targetApp else { return }
+        if let i = appStyleRules.firstIndex(where: { $0.bundleID == t.bundleID }) {
+            appStyleRules[i].style = style
+        } else {
+            appStyleRules.append(AppStyleRule(bundleID: t.bundleID, appName: t.name, style: style))
+        }
+    }
+
     // Live-typing session state.
     private var committedText = ""   // exactly what we've typed into the field
     private var prevFull = ""        // previous pass's full transcription
@@ -171,15 +270,18 @@ final class AppState: NSObject, ObservableObject, DictationEngineDelegate {
 
     // MARK: - DictationEngineDelegate (may arrive off-main; hop to main)
 
-    func dictationDidUpdatePartial(_ text: String) {
+    func dictationDidUpdatePartial(_ rawText: String) {
         DispatchQueue.main.async {
+            let text = self.sessionProcessor.process(rawText, final: false)
             self.partialText = text
             if self.liveTyping { self.reconcileType(to: text) }
         }
     }
 
-    func dictationDidFinalize(_ cleanedText: String) {
+    func dictationDidFinalize(_ filteredText: String) {
         DispatchQueue.main.async {
+            let cleanedText = self.sessionProcessor.process(filteredText, final: true)
+            if !cleanedText.isEmpty { self.recordHistory(cleanedText) }
             if self.liveTyping {
                 self.reconcileType(to: cleanedText)
                 if !cleanedText.isEmpty { TextInserter.typeString(" ") }
@@ -196,7 +298,7 @@ final class AppState: NSObject, ObservableObject, DictationEngineDelegate {
             self.isListening = listening
             self.status = listening ? "Listening…" : "Ready"
             self.partialText = ""
-            if listening { self.resetLiveState() }
+            if listening { self.resetLiveState(); self.beginSession() }
         }
     }
 
