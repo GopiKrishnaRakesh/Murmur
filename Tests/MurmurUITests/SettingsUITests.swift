@@ -42,7 +42,6 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Privacy"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Developer"].exists)
         XCTAssertTrue(app.staticTexts["Rakesh Kode"].exists)
-        XCTAssertTrue(app.staticTexts["contact@rakeshkode.co.uk"].exists)
     }
 
     func testSwitchingToGeneralTabShowsToggles() {
@@ -79,16 +78,13 @@ final class SettingsUITests: XCTestCase {
         XCTAssertNotEqual(before, after)
     }
 
-    func testCopyEmailButtonCopiesRealAddressToClipboard() {
+    func testPrivacyTabLinksToTheDeveloperAndTipJar() {
         XCTAssertTrue(app.windows["Murmur Settings"].waitForExistence(timeout: 10))
         app.buttons["settings-tab-Privacy"].tap()
-        let copyButton = app.buttons["settings-copy-email-button"]
-        XCTAssertTrue(copyButton.waitForExistence(timeout: 5))
-        copyButton.tap()
-
-        let pasteboard = NSPasteboard.general
-        let clipboardText = pasteboard.string(forType: .string)
-        XCTAssertEqual(clipboardText, "contact@rakeshkode.co.uk")
+        for id in ["developer", "website", "contact", "tip"] {
+            let link = app.descendants(matching: .any)["settings-link-\(id)"].firstMatch
+            XCTAssertTrue(link.waitForExistence(timeout: 5), id)
+        }
     }
 
     func testVersionLabelIsNotHardcodedStaleString() {

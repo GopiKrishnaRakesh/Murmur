@@ -5,10 +5,6 @@ import Carbon.HIToolbox
 struct SettingsView: View {
     @ObservedObject var app: AppState
     @State private var section: Section = .aiEngine
-    @State private var emailCopied = false
-
-    private let developerName = "Rakesh Kode"
-    private let developerEmail = "contact@rakeshkode.co.uk"
 
     // Shared design-system palette (solid surfaces, blue accent).
     @Environment(\.colorScheme) private var scheme
@@ -289,7 +285,7 @@ struct SettingsView: View {
                     Text("RK").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(developerName).font(.system(size: 14, weight: .semibold)).foregroundStyle(textPrimary)
+                    Text(DeveloperLinks.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(textPrimary)
                     Text("Made with care · Murmur").font(.system(size: 12)).foregroundStyle(textSecondary)
                 }
                 Spacer()
@@ -298,30 +294,27 @@ struct SettingsView: View {
             Rectangle().fill(hair).frame(height: 1).padding(.vertical, 2)
 
             HStack(spacing: 10) {
-                Image(systemName: "envelope").font(.system(size: 14)).foregroundStyle(accent)
-                Text(developerEmail).font(.system(size: 13, weight: .medium)).foregroundStyle(textPrimary)
-                    .textSelection(.enabled)
+                developerLink("About me", "person.crop.circle", DeveloperLinks.developer, id: "developer")
+                developerLink("Website", "globe", DeveloperLinks.website, id: "website")
+                developerLink("Contact", "envelope", DeveloperLinks.contact, id: "contact")
                 Spacer()
-                Button(action: copyEmail) {
-                    HStack(spacing: 6) {
-                        Image(systemName: emailCopied ? "checkmark" : "doc.on.doc").font(.system(size: 12, weight: .semibold))
-                        Text(emailCopied ? "Copied" : "Copy").font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundStyle(accent)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(accent.opacity(0.15)))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("settings-copy-email-button")
+                developerLink("Buy me a coffee", "cup.and.saucer.fill", DeveloperLinks.tip, id: "tip")
             }
         }
     }
 
-    private func copyEmail() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(developerEmail, forType: .string)
-        emailCopied = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { emailCopied = false }
+    private func developerLink(_ title: String, _ icon: String, _ url: URL, id: String) -> some View {
+        Link(destination: url) {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 12, weight: .semibold))
+                Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
+            }
+            .foregroundStyle(accent)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Capsule().fill(accent.opacity(0.15)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings-link-\(id)")
     }
 
     // MARK: Helpers
