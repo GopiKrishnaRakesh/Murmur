@@ -52,6 +52,37 @@ final class WhisperService {
 
     func preload() { Task { _ = try? await kit() } }
 
+    /// One transcription at a time: dictation, meetings and files share a single model.
+    private let turn = Turn()
+
+    /// Transcribes 16 kHz mono samples with the time of each phrase.
+    func segments(_ samples: [Float]) async throws -> [TranscriptSegment] {
+        let kit = try await kit()
+        var options = DecodingOptions()
+        options.task = .transcribe
+        options.language = "en"
+        options.skipSpecialTokens = true
+        options.temperatureFallbackCount = 5
+        options.promptTokens = promptTokens(for: kit)
+        await turn.take()
+        let results: [TranscriptionResult]
+        do { results = try await kit.transcribe(audioArray: samples, decodeOptions: options) } catch {
+            await turn.pass()
+            throw error
+        }
+        await turn.pass()
+        return results.flatMap(\.segments).compactMap { s in
+            let text = sanitize(s.text)
+            return text.isEmpty ? nil : TranscriptSegment(start: Double(s.start), end: Double(s.end), text: text)
+        }
+    }
+
+    /// Applies the cleanup chosen in Settings.
+    static func clean(_ text: String) -> String {
+        FillerFilter(level: Settings.shared.cleanupLevel, autoCapitalize: Settings.shared.autoCapitalize,
+                     autoPunctuate: Settings.shared.autoPunctuate).clean(text)
+    }
+
     /// Batch-transcribe 16 kHz mono float samples and clean the result.
     func transcribe(_ samples: [Float], final: Bool) async -> String? {
         do {
@@ -63,7 +94,13 @@ final class WhisperService {
             options.withoutTimestamps = true
             options.temperatureFallbackCount = 5
             options.promptTokens = promptTokens(for: kit)
-            let results = try await kit.transcribe(audioArray: samples, decodeOptions: options)
+            await turn.take()
+            let results: [TranscriptionResult]
+            do { results = try await kit.transcribe(audioArray: samples, decodeOptions: options) } catch {
+                await turn.pass()
+                throw error
+            }
+            await turn.pass()
             let raw = results.map { $0.text }.joined(separator: " ")
             let cleaned = FillerFilter(
                 level: Settings.shared.cleanupLevel,
@@ -109,5 +146,20 @@ final class WhisperService {
         let hasTokenizer = fm.fileExists(atPath: folder.appendingPathComponent("tokenizer.json").path)
         let hasEncoder = fm.fileExists(atPath: folder.appendingPathComponent("AudioEncoder.mlmodelc").path)
         return (hasTokenizer && hasEncoder) ? folder : nil
+    }
+}
+
+/// Lets callers in one at a time, in the order they asked.
+private actor Turn {
+    private var busy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func take() async {
+        if !busy { busy = true; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func pass() {
+        if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
     }
 }

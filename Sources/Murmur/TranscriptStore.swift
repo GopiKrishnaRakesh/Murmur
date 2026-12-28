@@ -18,6 +18,12 @@ struct TranscriptSession: Identifiable, Codable, Equatable {
     var isFavorite: Bool = false
     var isTrashed: Bool = false
     var trashedAt: Date? = nil
+    /// Timings and file name of a transcribed file. Optional, so notes from earlier versions load,
+    /// and earlier versions ignore them.
+    var segments: [TranscriptSegment]? = nil
+    var fileName: String? = nil
+
+    var sourceLabel: String { fileName == nil ? source.label : "File" }
 
     var snippet: String {
         let flat = text.replacingOccurrences(of: "\n", with: " ")
@@ -31,7 +37,7 @@ enum LibraryTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .allNotes: return "All Notes"
-        case .recordings: return "Recordings"
+        case .recordings: return "Recordings & Files"
         case .favorites: return "Favorites"
         case .trash: return "Trash"
         }

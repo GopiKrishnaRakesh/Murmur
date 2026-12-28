@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 struct TranscriptsView: View {
     @ObservedObject var store: TranscriptStore
     @ObservedObject var recorder: MeetingRecorder
+    @ObservedObject var files: FileTranscriber
     var onOpenSettings: () -> Void = {}
 
     @State private var tab: LibraryTab = .allNotes
@@ -51,6 +52,17 @@ struct TranscriptsView: View {
             }
         }
         .frame(minWidth: 940, minHeight: 620)
+        .onChange(of: files.lastSavedID) { id in
+            if let id { tab = .allNotes; if let s = store.sessions.first(where: { $0.id == id }) { select(s) } }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first(where: \.isFileURL), files.progress == nil else { return false }
+            files.start(url)
+            return true
+        }
+        .alert("Couldn’t Transcribe the File", isPresented: Binding(get: { files.error != nil }, set: { if !$0 { files.error = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(files.error ?? "") }
         .onChange(of: recorder.lastSavedID) { id in
             if let id { tab = .allNotes; if let s = store.sessions.first(where: { $0.id == id }) { select(s) } }
         }
@@ -100,6 +112,23 @@ struct TranscriptsView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("new-transcription-button")
+
+            if let progress = files.progress {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(files.fileName).font(.system(size: 12, weight: .medium)).foregroundStyle(textPrimary)
+                            .lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Button("Cancel") { files.cancel() }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(accent)
+                    }
+                    ProgressView(value: progress).accessibilityLabel("Transcribing \(files.fileName)")
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+            } else {
+                sidebarFooterRow(icon: "waveform.badge.plus", title: "Transcribe a File…") { chooseFile() }
+                    .help("Turn an audio or video file into a note. You can also drop the file on this window.")
+                    .accessibilityIdentifier("transcribe-file-button")
+            }
 
             VStack(spacing: 2) {
                 ForEach(LibraryTab.allCases) { t in navRow(t) }
@@ -246,6 +275,9 @@ struct TranscriptsView: View {
             if selected != nil {
                 topAction("doc.on.doc", "Copy") { copy(editText) }
                 topAction("square.and.arrow.up", "Export") { if let s = selected { export(s) } }
+                if let s = selected, let segments = s.segments {
+                    topAction("captions.bubble", "Export Subtitles") { exportSubtitles(segments, name: s.title) }
+                }
                 if SummaryService.isAvailable {
                     topAction(summarizingID == selected?.id ? "hourglass" : "sparkles", "Summarize") { if let s = selected { summarize(s) } }
                 }
@@ -273,7 +305,7 @@ struct TranscriptsView: View {
                 .frame(width: 34, height: 30)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
         }
-        .buttonStyle(.plain).help(help)
+        .buttonStyle(.plain).help(help).accessibilityLabel(help)
         .accessibilityIdentifier("top-action-\(help.lowercased())")
     }
 
@@ -331,7 +363,7 @@ struct TranscriptsView: View {
             HStack(spacing: 10) {
                 metaChip(icon: "clock", text: fullDate(s.createdAt))
                 if s.duration > 0 { metaChip(text: timeString(s.duration)) }
-                metaChip(icon: s.source == .meeting ? "person.2" : "mic", text: s.source.label)
+                metaChip(icon: s.fileName != nil ? "waveform" : s.source == .meeting ? "person.2" : "mic", text: s.sourceLabel)
                 Spacer()
                 iconChip(s.isFavorite ? "star.fill" : "star", tint: s.isFavorite ? .yellow : textSecondary, id: "favorite-button") { store.toggleFavorite(s.id) }
                 if s.isTrashed {
@@ -462,7 +494,7 @@ struct TranscriptsView: View {
 
     private func markdown(for s: TranscriptSession) -> String {
         var md = "# \(editTitle.isEmpty ? "Untitled" : editTitle)\n\n"
-        md += "_\(fullDate(s.createdAt)) · \(s.source.label)"
+        md += "_\(fullDate(s.createdAt)) · \(s.sourceLabel)"
         if s.duration > 0 { md += " · \(timeString(s.duration))" }
         md += "_\n\n"
         if !editSummary.isEmpty { md += "## Summary\n\n\(editSummary)\n\n" }
@@ -481,6 +513,24 @@ struct TranscriptsView: View {
             guard response == .OK, let url = panel.url else { return }
             let isMd = ["md", "markdown"].contains(url.pathExtension.lowercased())
             try? (isMd ? markdown(for: s) : editText).write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
+    private func chooseFile() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.audio, .movie]
+        panel.message = "Choose an audio or video file with English speech."
+        panel.begin { if $0 == .OK, let url = panel.url { files.start(url) } }
+    }
+
+    /// Subtitles keep the original words and timings, whatever was edited in the note.
+    private func exportSubtitles(_ segments: [TranscriptSegment], name: String) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "\(name).srt"
+        panel.allowedContentTypes = [UTType(filenameExtension: "srt") ?? .plainText]
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            do { try Subtitles.srt(segments).write(to: url, atomically: true, encoding: .utf8) } catch { NSAlert(error: error).runModal() }
         }
     }
 

@@ -76,4 +76,19 @@ final class LibraryUITests: XCTestCase {
         }
         XCTAssertFalse(app.staticTexts["1"].exists)
     }
+
+    func testTranscribedFileOpensAsANoteWithSubtitles() throws {
+        app.terminate()
+        let audio = FileManager.default.temporaryDirectory.appendingPathComponent("Team call.aiff")
+        let say = Process()
+        say.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+        say.arguments = ["-o", audio.path, "The launch is on Tuesday."]
+        do { try say.run() } catch { throw XCTSkip("can't make the sample recording here: \(error)") }
+        say.waitUntilExit()
+        app.launchEnvironment["UITEST_FILE"] = audio.path
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Team call"].firstMatch.waitForExistence(timeout: 60))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value CONTAINS[c] 'Tuesday' OR label CONTAINS[c] 'Tuesday'")).firstMatch.exists)
+        XCTAssertTrue(app.buttons["Export Subtitles"].exists)
+    }
 }

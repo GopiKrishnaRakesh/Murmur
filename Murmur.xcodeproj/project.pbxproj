@@ -35,7 +35,9 @@
 		9C8A5F527C85FAEE071E9057 /* SettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7CDA8F43650F1CBFA2248DF /* SettingsUITests.swift */; };
 		A1AE757CDD762C179FE5F85F /* Murmur.icns in Resources */ = {isa = PBXBuildFile; fileRef = 0063329D7AD589C0CF0659CD /* Murmur.icns */; };
 		A371D55B883D2A8228372E42 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D07A04338A91B61B869D92D /* OnboardingView.swift */; };
+		A8BB50222185C4BF7C733AC9 /* FileTranscriberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A279403B010DF74000B81D /* FileTranscriberTests.swift */; };
 		AC666F8C07C813A950AA623B /* MenuPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9641DD384BB0238EC15B5846 /* MenuPanel.swift */; };
+		B1975AC20007EBF262CE4A2F /* FileTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEBE56B44D047D7EF5F09031 /* FileTranscriber.swift */; };
 		B6EF93C12B83A2B2DF2357F2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7CEC29E54B4491DC0D978CB /* Theme.swift */; };
 		C3725F194CAE1A914E1A0329 /* WhisperService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB44ED17CE9DBFCB50FAA734 /* WhisperService.swift */; };
 		C6FF43DF8F276394B037A152 /* DictationBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0DB635C33BC89AABA23B1E /* DictationBackend.swift */; };
@@ -94,6 +96,7 @@
 		53488AC7FFD35E3361EEF3A3 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		6059BAB5FD87D96E0B8622C2 /* DictationHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationHistoryStore.swift; sourceTree = "<group>"; };
 		75DA855E595E2D9D457B6305 /* FillerFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FillerFilterTests.swift; sourceTree = "<group>"; };
+		76A279403B010DF74000B81D /* FileTranscriberTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTranscriberTests.swift; sourceTree = "<group>"; };
 		81047DCF25F0632FE8655315 /* DictationHistoryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationHistoryStoreTests.swift; sourceTree = "<group>"; };
 		8C5DD5E0FC486909E73BACD8 /* DeveloperLinksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperLinksTests.swift; sourceTree = "<group>"; };
 		908FE207B36D41EFA6306BFB /* HUDView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDView.swift; sourceTree = "<group>"; };
@@ -109,6 +112,7 @@
 		C9E01E7398285064EB5511FE /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		CB44ED17CE9DBFCB50FAA734 /* WhisperService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperService.swift; sourceTree = "<group>"; };
 		CD259F369E6F336C0AE28F6A /* TranscriptStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptStore.swift; sourceTree = "<group>"; };
+		CEBE56B44D047D7EF5F09031 /* FileTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTranscriber.swift; sourceTree = "<group>"; };
 		D594D6BD8BF51F0451F530F8 /* TranscriptsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptsView.swift; sourceTree = "<group>"; };
 		D74D465AD71651C727BF7EE3 /* MeetingRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingRecorder.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -157,6 +161,7 @@
 			children = (
 				8C5DD5E0FC486909E73BACD8 /* DeveloperLinksTests.swift */,
 				81047DCF25F0632FE8655315 /* DictationHistoryStoreTests.swift */,
+				76A279403B010DF74000B81D /* FileTranscriberTests.swift */,
 				75DA855E595E2D9D457B6305 /* FillerFilterTests.swift */,
 				BA69FAEBBF9323EF24FF9702 /* MiscTests.swift */,
 				371D08579A733A134F4928CB /* ResampleTests.swift */,
@@ -186,6 +191,7 @@
 				3B919C258E3FE2A1BF8A8B9E /* DeveloperLinks.swift */,
 				0A0DB635C33BC89AABA23B1E /* DictationBackend.swift */,
 				6059BAB5FD87D96E0B8622C2 /* DictationHistoryStore.swift */,
+				CEBE56B44D047D7EF5F09031 /* FileTranscriber.swift */,
 				523E88AF3591974EA23A4786 /* FillerFilter.swift */,
 				3E879744B838F9D6F75BEBE3 /* HotKeyManager.swift */,
 				908FE207B36D41EFA6306BFB /* HUDView.swift */,
@@ -359,6 +365,7 @@
 				5B26486442D0A8A98A73A5C2 /* DeveloperLinks.swift in Sources */,
 				C6FF43DF8F276394B037A152 /* DictationBackend.swift in Sources */,
 				FEF85757C75A0CA619049B5F /* DictationHistoryStore.swift in Sources */,
+				B1975AC20007EBF262CE4A2F /* FileTranscriber.swift in Sources */,
 				95C451C34860530CECBD617B /* FillerFilter.swift in Sources */,
 				6F52E8AA4DBC9574C1645209 /* HUDView.swift in Sources */,
 				EE3AFE60E6DE165932062D5B /* HotKeyManager.swift in Sources */,
@@ -400,6 +407,7 @@
 			files = (
 				F7C1DF7861990039D281AB7D /* DeveloperLinksTests.swift in Sources */,
 				04BA6CC1E87CD8E6C316186F /* DictationHistoryStoreTests.swift in Sources */,
+				A8BB50222185C4BF7C733AC9 /* FileTranscriberTests.swift in Sources */,
 				F70158B4AA62DE2FD76FEDB3 /* FillerFilterTests.swift in Sources */,
 				277BDB508392092AE82FA810 /* MiscTests.swift in Sources */,
 				5B99B0810B3349A3B05454DC /* ResampleTests.swift in Sources */,
@@ -453,7 +461,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = X9LKG9RX5T;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -462,7 +470,7 @@
 				INFOPLIST_KEY_LSUIElement = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.murmur.dictation;
 				PRODUCT_NAME = Murmur;
 				SDKROOT = macosx;
@@ -498,7 +506,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = X9LKG9RX5T;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -507,7 +515,7 @@
 				INFOPLIST_KEY_LSUIElement = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.murmur.dictation;
 				PRODUCT_NAME = Murmur;
 				SDKROOT = macosx;

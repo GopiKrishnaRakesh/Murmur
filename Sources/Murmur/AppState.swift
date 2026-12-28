@@ -58,6 +58,7 @@ final class AppState: NSObject, ObservableObject, DictationEngineDelegate {
         return TranscriptStore()
     }()
     lazy var meetingRecorder = MeetingRecorder(store: transcriptStore)
+    @MainActor lazy var fileTranscriber = FileTranscriber(store: transcriptStore)
 
     /// Searchable local dictation history (temp file under `-uitesting`).
     let dictationHistory: DictationHistoryStore = {

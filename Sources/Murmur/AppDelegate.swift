@@ -33,6 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             case "onboarding": showOnboarding()
             default: showTranscripts()
             }
+            // Stands in for choosing a file, which automated tests can't do in the system panel.
+            if let path = ProcessInfo.processInfo.environment["UITEST_FILE"] {
+                MainActor.assumeIsolated { app.fileTranscriber.start(URL(fileURLWithPath: path)) }
+            }
             return
         }
 
@@ -129,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             win.center()
             win.contentView = NSHostingView(rootView: TranscriptsView(
                 store: app.transcriptStore,
-                recorder: app.meetingRecorder,
+                recorder: app.meetingRecorder, files: MainActor.assumeIsolated { app.fileTranscriber },
                 onOpenSettings: { [weak self] in self?.showSettings() }
             ))
             win.delegate = self
